@@ -1,0 +1,111 @@
+<template>
+  <Dialog :title="dialogTitle" v-model="dialogVisible">
+    <el-form
+      ref="formRef"
+      :model="formData"
+      :rules="formRules"
+      label-width="100px"
+      v-loading="formLoading"
+    >
+      <el-form-item label="用户ID" prop="userId">
+        <el-input v-model="formData.userId" placeholder="请输入用户ID" />
+      </el-form-item>
+      <el-form-item label="评审对象" prop="userName">
+        <el-input v-model="formData.userName" placeholder="请输入评审对象" />
+      </el-form-item>
+      <el-form-item label="申请人ID" prop="applyUserId">
+        <el-input v-model="formData.applyUserId" placeholder="请输入申请人ID" />
+      </el-form-item>
+      <el-form-item label="评审标题" prop="title">
+        <el-input v-model="formData.title" placeholder="请输入评审标题" />
+      </el-form-item>
+      <el-form-item label="评审内容" prop="content">
+        <Editor v-model="formData.content" height="150px" />
+      </el-form-item>
+    </el-form>
+    <template #footer>
+      <el-button @click="submitForm" type="primary" :disabled="formLoading">确 定</el-button>
+      <el-button @click="dialogVisible = false">取 消</el-button>
+    </template>
+  </Dialog>
+</template>
+<script setup lang="ts">
+import { ReviewInfoApi, ReviewInfoVO } from '@/api/bpm/reviewinfo'
+
+/** 评审信息 表单 */
+defineOptions({ name: 'ReviewInfoForm' })
+
+const { t } = useI18n() // 国际化
+const message = useMessage() // 消息弹窗
+
+const dialogVisible = ref(false) // 弹窗的是否展示
+const dialogTitle = ref('') // 弹窗的标题
+const formLoading = ref(false) // 表单的加载中：1）修改时的数据加载；2）提交的按钮禁用
+const formType = ref('') // 表单的类型：create - 新增；update - 修改
+const formData = ref({
+  id: undefined,
+  userId: undefined,
+  userName: undefined,
+  applyUserId: undefined,
+  title: undefined,
+  content: undefined
+})
+const formRules = reactive({
+})
+const formRef = ref() // 表单 Ref
+
+/** 打开弹窗 */
+const open = async (type: string, id?: number) => {
+  dialogVisible.value = true
+  dialogTitle.value = t('action.' + type)
+  formType.value = type
+  resetForm()
+  // 修改时，设置数据
+  if (id) {
+    formLoading.value = true
+    try {
+      formData.value = await ReviewInfoApi.getReviewInfo(id)
+    } finally {
+      formLoading.value = false
+    }
+  }
+}
+defineExpose({ open }) // 提供 open 方法，用于打开弹窗
+
+/** 提交表单 */
+const emit = defineEmits(['success']) // 定义 success 事件，用于操作成功后的回调
+const submitForm = async () => {
+  // 校验表单
+  await formRef.value.validate()
+  // 提交请求
+  formLoading.value = true
+  try {
+    const data = formData.value as unknown as ReviewInfoVO
+    if (formType.value === 'create') {
+      await ReviewInfoApi.createReviewInfo(data)
+      message.success(t('common.createSuccess'))
+    } else {
+      await ReviewInfoApi.updateReviewInfo(data)
+      message.success(t('common.updateSuccess'))
+    }
+    dialogVisible.value = false
+    // 发送操作成功的事件
+    emit('success')
+  } finally {
+    formLoading.value = false
+  }
+}
+
+/** 重置表单 */
+const resetForm = () => {
+  formData.value = {
+    id: undefined,
+    userId: undefined,
+    userName: undefined,
+    applyUserId: undefined,
+    title: undefined,
+    content: undefined
+  }
+  formRef.value?.resetFields()
+}
+</script>
